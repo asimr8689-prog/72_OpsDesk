@@ -1,0 +1,55 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: opsdesk
+      MYSQL_USER: opsdesk
+      MYSQL_PASSWORD: opsdesk_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - opsdesk_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_DATABASE: opsdesk
+      DB_USERNAME: opsdesk
+      DB_PASSWORD: opsdesk_secret
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "8000:9000"
+    volumes:
+      - ./backend:/var/www/html
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./backend:/var/www/html
+      - ./docker/nginx-backend.conf:/etc/nginx/conf.d/default.conf
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+
+volumes:
+  opsdesk_mysql_data:
